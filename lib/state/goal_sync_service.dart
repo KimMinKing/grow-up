@@ -151,12 +151,22 @@ class GoalSyncService {
     required this.remote,
     required this.checkpoints,
     required this.userId,
+    this.remoteReadTimeout = const Duration(seconds: 15),
   });
 
   final GrowthStore store;
   final GoalSyncRemote remote;
   final GoalSyncCheckpointStore checkpoints;
   final String? Function() userId;
+  final Duration remoteReadTimeout;
+
+  Future<List<RemoteGoalSnapshot>> _fetchRemoteGoals() =>
+      remote.fetchAll().timeout(
+        remoteReadTimeout,
+        onTimeout: () => throw StateError(
+          '동기화 서버에 연결하지 못했어요. 인터넷 연결과 서버 주소를 확인해 주세요. 기록은 이 기기에 남아 있어요.',
+        ),
+      );
 
   String _signedInUser() => userId() ?? (throw StateError('로그인 후 동기화할 수 있어요.'));
 
@@ -170,7 +180,7 @@ class GoalSyncService {
     if (existingOwner != null && existingOwner != owner) {
       throw StateError('다른 계정과 동기화한 기기예요. 기록을 옮기기 전에 계정을 확인해 주세요.');
     }
-    final remoteRows = await remote.fetchAll();
+    final remoteRows = await _fetchRemoteGoals();
     _checkUser(owner);
     final remoteById = <String, RemoteGoalSnapshot>{};
     for (final row in remoteRows) {
@@ -283,7 +293,7 @@ class GoalSyncService {
     final owner = _signedInUser();
     await checkpoints.bindOwner(owner);
     _checkUser(owner);
-    final fresh = (await remote.fetchAll())
+    final fresh = (await _fetchRemoteGoals())
         .where((row) => row.goalId == conflict.goalId)
         .firstOrNull;
     _checkUser(owner);

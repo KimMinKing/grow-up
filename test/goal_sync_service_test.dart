@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,12 @@ class _FakeRemote implements GoalSyncRemote {
     afterPut?.call();
     return next;
   }
+}
+
+class _UnreachableRemote extends _FakeRemote {
+  @override
+  Future<List<RemoteGoalSnapshot>> fetchAll() =>
+      Completer<List<RemoteGoalSnapshot>>().future;
 }
 
 class _SwitchingGrowthStore extends GrowthStore {
@@ -129,6 +136,24 @@ void main() {
       expect(await checkpoints.load('user-a'), isEmpty);
     },
   );
+
+  test('unreachable server stops sync and keeps local goals', () async {
+    final store = await _store();
+    await _addGoal(store);
+    final snapshot = store.goals.single.toJson();
+    final checkpoints = GoalSyncCheckpointStore(SharedPreferencesAsync());
+    final service = GoalSyncService(
+      store: store,
+      remote: _UnreachableRemote(),
+      checkpoints: checkpoints,
+      userId: () => 'user-a',
+      remoteReadTimeout: const Duration(milliseconds: 20),
+    );
+
+    await expectLater(service.sync(), throwsStateError);
+    expect(store.goals.single.toJson(), snapshot);
+    expect(await checkpoints.ownerId, isNull);
+  });
 
   test(
     'uploads, downloads, and keeps conflict loser as a local backup',

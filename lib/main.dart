@@ -770,6 +770,7 @@ class TodayPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final largeText = MediaQuery.textScalerOf(context).scale(18) >= 27;
+    final compactHeight = MediaQuery.sizeOf(context).height < 500;
     final questCount =
         '${store.todayDone}/${store.goals.length} 완료${store.todayRest > 0 ? ' · ${store.todayRest} 휴식' : ''}';
     return pageFrame([
@@ -778,8 +779,10 @@ class TodayPage extends StatelessWidget {
         style: Theme.of(context).textTheme.titleLarge,
       ),
       const SizedBox(height: 12),
-      GuardianCard(store: store),
-      const SizedBox(height: 22),
+      if (!compactHeight) ...[
+        GuardianCard(store: store),
+        const SizedBox(height: 22),
+      ],
       if (largeText) ...[
         Text('오늘의 퀘스트', style: Theme.of(context).textTheme.titleLarge),
         Align(
@@ -860,6 +863,10 @@ class TodayPage extends StatelessWidget {
         onAwardTraining: onAwardTraining,
         onOpenGame: onOpenGame,
       ),
+      if (compactHeight) ...[
+        const SizedBox(height: 20),
+        GuardianCard(store: store),
+      ],
       if (store.goals.isNotEmpty) ...[
         const SizedBox(height: 20),
         WeeklyPulse(store: store),

@@ -7,6 +7,42 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  testWidgets(
+    'cover display keeps the first goal reachable without scrolling',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      tester.view.physicalSize = const Size(748, 720);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = GrowthStore(SharedPreferencesAsync());
+      await store.load();
+      await store.addGoal(
+        title: '운동 습관 만들기',
+        mini: '팔굽혀펴기 1개',
+        more: '10분',
+        max: '30분',
+        path: '균형 있게',
+        milestones: ['첫 주'],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(title: const Text('전설키우기')),
+            body: TodayPage(store: store, onAdd: () {}, onPractice: () {}),
+            bottomNavigationBar: const SizedBox(height: 80),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('운동 습관 만들기').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('today page remains readable at 200 percent text size', (
     tester,
   ) async {
