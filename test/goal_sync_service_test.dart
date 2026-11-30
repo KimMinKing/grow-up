@@ -47,6 +47,17 @@ class _UnreachableRemote extends _FakeRemote {
       Completer<List<RemoteGoalSnapshot>>().future;
 }
 
+class _DelayedWriteRemote extends _FakeRemote {
+  final pendingWrite = Completer<int?>();
+
+  @override
+  Future<int?> put(
+    String goalId,
+    Map<String, dynamic> snapshot,
+    int expectedRevision,
+  ) => pendingWrite.future;
+}
+
 class _SwitchingGrowthStore extends GrowthStore {
   _SwitchingGrowthStore(super.prefs, this.afterBackup);
 
@@ -153,6 +164,27 @@ void main() {
     await expectLater(service.sync(), throwsStateError);
     expect(store.goals.single.toJson(), snapshot);
     expect(await checkpoints.ownerId, isNull);
+  });
+
+  test('unanswered upload keeps local goals and no checkpoint', () async {
+    final store = await _store();
+    await _addGoal(store);
+    final snapshot = store.goals.single.toJson();
+    final remote = _DelayedWriteRemote();
+    final checkpoints = GoalSyncCheckpointStore(SharedPreferencesAsync());
+    final service = GoalSyncService(
+      store: store,
+      remote: remote,
+      checkpoints: checkpoints,
+      userId: () => 'user-a',
+      remoteWriteTimeout: const Duration(milliseconds: 20),
+    );
+
+    await expectLater(service.sync(), throwsStateError);
+    expect(store.goals.single.toJson(), snapshot);
+    expect(await checkpoints.load('user-a'), isEmpty);
+    remote.pendingWrite.complete(1);
+    expect(await checkpoints.load('user-a'), isEmpty);
   });
 
   test(

@@ -152,6 +152,7 @@ class GoalSyncService {
     required this.checkpoints,
     required this.userId,
     this.remoteReadTimeout = const Duration(seconds: 15),
+    this.remoteWriteTimeout = const Duration(seconds: 15),
   });
 
   final GrowthStore store;
@@ -159,12 +160,26 @@ class GoalSyncService {
   final GoalSyncCheckpointStore checkpoints;
   final String? Function() userId;
   final Duration remoteReadTimeout;
+  final Duration remoteWriteTimeout;
 
   Future<List<RemoteGoalSnapshot>> _fetchRemoteGoals() =>
       remote.fetchAll().timeout(
         remoteReadTimeout,
         onTimeout: () => throw StateError(
           '동기화 서버에 연결하지 못했어요. 인터넷 연결과 서버 주소를 확인해 주세요. 기록은 이 기기에 남아 있어요.',
+        ),
+      );
+
+  Future<int?> _putRemoteGoal(
+    String id,
+    Map<String, dynamic> snapshot,
+    int expectedRevision,
+  ) => remote
+      .put(id, snapshot, expectedRevision)
+      .timeout(
+        remoteWriteTimeout,
+        onTimeout: () => throw StateError(
+          '서버 응답을 확인하지 못했어요. 기록은 이 기기에 남아 있어요. 다시 동기화해 상태를 확인해 주세요.',
         ),
       );
 
@@ -227,7 +242,7 @@ class GoalSyncService {
           );
           continue;
         }
-        final revision = await remote.put(
+        final revision = await _putRemoteGoal(
           id,
           snapshot,
           decision.expectedRevision!,
@@ -323,7 +338,7 @@ class GoalSyncService {
       if (fresh != null) await store.addSyncBackup(fresh.snapshot);
       _checkUser(owner);
       final snapshot = _copy(local.toJson());
-      final revision = await remote.put(
+      final revision = await _putRemoteGoal(
         conflict.goalId,
         snapshot,
         fresh?.revision ?? 0,
