@@ -1463,6 +1463,19 @@ class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
                       chosen != null &&
                       !changingStarter &&
                       !store.loadFailed) ...[
+                    if (widget.gameRemoteClient != null) ...[
+                      OutlinedButton.icon(
+                        onPressed: _openServerGame,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFAAD7F3),
+                          side: const BorderSide(color: Color(0xFF537C79)),
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        icon: const Icon(Icons.flag_outlined),
+                        label: const Text('정식 파견·전투 열기'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     _journeyPrompt(store),
                     const SizedBox(height: 16),
                   ],

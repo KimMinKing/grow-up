@@ -145,7 +145,7 @@ class _ServerExpeditionPanelState extends State<ServerExpeditionPanel>
     });
     if (_loadedUserId != userId) _publishState(null, serial, userId);
     try {
-      final game = await _remote.load();
+      final game = await _remote.load().timeout(const Duration(seconds: 15));
       final pendingDraw =
           widget.drawEnabled &&
           await GameDrawCoordinator(
@@ -174,13 +174,17 @@ class _ServerExpeditionPanelState extends State<ServerExpeditionPanel>
           ..start();
       });
       _publishState(game, serial, userId);
-    } catch (_) {
+    } catch (error) {
       if (!mounted ||
           serial != _refreshSerial ||
           widget.client.auth.currentUser?.id != userId) {
         return;
       }
-      setState(() => _error = '서버 게임 자료를 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      setState(
+        () => _error = error is TimeoutException
+            ? '서버 응답이 늦어요. 연결 상태와 서버 주소를 확인한 뒤 다시 불러와 주세요.'
+            : '서버 게임 자료를 읽지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+      );
     } finally {
       if (mounted &&
           serial == _refreshSerial &&

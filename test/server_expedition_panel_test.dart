@@ -294,6 +294,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('정식 파견·전투 열기'), findsOneWidget);
+    expect(find.text('정식 파견·전투 열기').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('정식 파견·전투 열기'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('정식 파견·전투'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(
       find.descendant(
         of: find.byType(BottomNavigationBar),
