@@ -60,6 +60,12 @@ flutter build apk --debug
 
 Node 테스트는 Node.js 22 환경에서 확인합니다. GitHub Actions는 `main` 푸시와 Pull Request에서 Flutter 분석·테스트와 Node 테스트를 자동 실행합니다. 웹 결과물은 `build/web/`, Android 디버그 APK는 `build/app/outputs/flutter-apk/`에 생성됩니다. 이 폴더와 배포용 APK·ZIP은 Git에 넣지 않습니다. 정식 배포용 서명·앱 ID·계정 삭제 흐름에는 추가 설정과 검증이 필요합니다. [출시 준비 기록](docs/RELEASE_PREP_2026_11_15.md)을 참고하세요.
 
+서버 게임과 동기화를 켠 **Android 시험 APK**는 `flutter_defines.env`를 준비한 뒤 다음 명령으로 만듭니다. 결과는 `growup-android-arm64.apk`이며, 스크립트가 필요한 기능 옵션과 ABI별 버전 코드를 함께 적용합니다.
+
+```powershell
+.\scripts\build_test_android.ps1
+```
+
 ## 프로젝트 구성
 
 | 경로 | 내용 |

@@ -463,10 +463,12 @@ class _ServerExpeditionPanelState extends State<ServerExpeditionPanel>
               ],
             )
           else if (game == null)
-            OutlinedButton(
-              onPressed: _loading ? null : _refresh,
-              child: const Text('다시 불러오기'),
-            )
+            _error == null
+                ? OutlinedButton(
+                    onPressed: _loading ? null : _refresh,
+                    child: const Text('다시 불러오기'),
+                  )
+                : const SizedBox.shrink()
           else ...[
             Wrap(
               spacing: 14,
@@ -918,6 +920,9 @@ class _ServerExpeditionPanelState extends State<ServerExpeditionPanel>
             const SizedBox(height: 10),
             Text(_error!, style: const TextStyle(color: Color(0xFFFFB4AB))),
             TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFFAAD7F3),
+              ),
               onPressed: _loading ? null : _refresh,
               child: const Text('다시 불러오기'),
             ),
