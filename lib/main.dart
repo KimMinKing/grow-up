@@ -32,6 +32,103 @@ const softRadius = 10.0;
 String _perPracticeDay(int minutes, int days) =>
     minutes < days ? '1분 미만' : '${(minutes / days).round()}분';
 
+Future<void> _completeGoalMini(
+  BuildContext context,
+  GrowthStore store,
+  GrowthGoal goal, {
+  Future<int> Function(String sourceId)? onAwardTraining,
+  VoidCallback? onOpenGame,
+}) async {
+  if (goal.isDoneOn(store.today) || goal.archived) return;
+  final beforeXp = store.experience;
+  await store.complete(goal, 'MINI');
+  if (onAwardTraining == null) return;
+  final passes = await onAwardTraining('goal:${goal.id}:${store.today}');
+  if (passes < 0 || !context.mounted || !store.showGameRewards) return;
+  final xp = store.experience - beforeXp;
+  if (passes == 0 && xp == 0) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('실천 기록 · XP ${xp >= 0 ? '+' : ''}$xp · 훈련 +$passes'),
+      persist: false,
+      action: onOpenGame == null
+          ? null
+          : SnackBarAction(label: '게임으로', onPressed: onOpenGame),
+    ),
+  );
+}
+
+Future<void> _editGoalLevel(
+  BuildContext context,
+  GrowthStore store,
+  GrowthGoal goal, {
+  bool upgradeOnly = false,
+}) {
+  final levels = [('MINI', goal.mini), ('MORE', goal.more), ('MAX', goal.max)];
+  final current = switch (goal.completions[store.today]) {
+    '쉬움' => 'MINI',
+    '보통' => 'MORE',
+    '도전' => 'MAX',
+    final value => value,
+  };
+  final currentIndex = levels.indexWhere((item) => item.$1 == current);
+  final options = upgradeOnly ? levels.skip(currentIndex + 1) : levels;
+  return showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (sheetContext) => SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              upgradeOnly ? '오늘 조금 더 했나요?' : '오늘의 기록 수정',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 10),
+            for (final (level, action) in options)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  level,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(action),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await store.complete(goal, level);
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+              ),
+            if (!upgradeOnly) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  '기록을 취소하면 XP는 다시 계산돼요. 이미 받은 훈련권은 유지되고 같은 날 다시 실천해도 중복 지급되지 않아요.',
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await store.undo(goal);
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+                child: const Text('오늘 기록 취소'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -770,7 +867,6 @@ class TodayPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final largeText = MediaQuery.textScalerOf(context).scale(18) >= 27;
-    final compactHeight = MediaQuery.sizeOf(context).height < 500;
     final questCount =
         '${store.todayDone}/${store.goals.length} 완료${store.todayRest > 0 ? ' · ${store.todayRest} 휴식' : ''}';
     return pageFrame([
@@ -779,10 +875,13 @@ class TodayPage extends StatelessWidget {
         style: Theme.of(context).textTheme.titleLarge,
       ),
       const SizedBox(height: 12),
-      if (!compactHeight) ...[
-        GuardianCard(store: store),
-        const SizedBox(height: 22),
-      ],
+      TodayChecklist(
+        store: store,
+        onAwardTraining: onAwardTraining,
+        onOpenGame: onOpenGame,
+        showTools: false,
+      ),
+      const SizedBox(height: 24),
       if (largeText) ...[
         Text('오늘의 퀘스트', style: Theme.of(context).textTheme.titleLarge),
         Align(
@@ -848,6 +947,14 @@ class TodayPage extends StatelessWidget {
               goal: goal,
               store: store,
               onTap: onPractice,
+              onEdit: () => _editGoalLevel(context, store, goal),
+              onComplete: () => _completeGoalMini(
+                context,
+                store,
+                goal,
+                onAwardTraining: onAwardTraining,
+                onOpenGame: onOpenGame,
+              ),
             ),
           ),
         ),
@@ -855,22 +962,16 @@ class TodayPage extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: onPractice,
           icon: const Icon(Icons.arrow_forward),
-          label: const Text('실천 화면에서 선택하기'),
+          label: const Text('실천 화면 자세히 보기'),
         ),
-      const SizedBox(height: 24),
-      TodayChecklist(
-        store: store,
-        onAwardTraining: onAwardTraining,
-        onOpenGame: onOpenGame,
-      ),
-      if (compactHeight) ...[
-        const SizedBox(height: 20),
-        GuardianCard(store: store),
-      ],
+      const SizedBox(height: 20),
+      GuardianCard(store: store),
       if (store.goals.isNotEmpty) ...[
         const SizedBox(height: 20),
         WeeklyPulse(store: store),
       ],
+      const SizedBox(height: 20),
+      TodayTaskTools(store: store),
     ]);
   }
 }
@@ -985,10 +1086,14 @@ class TodayGoalSummary extends StatelessWidget {
     required this.goal,
     required this.store,
     required this.onTap,
+    required this.onEdit,
+    required this.onComplete,
   });
   final GrowthGoal goal;
   final GrowthStore store;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -998,7 +1103,7 @@ class TodayGoalSummary extends StatelessWidget {
     final label = resting
         ? '오늘은 쉬는 날'
         : level == null
-        ? '${restart ? '다시 시작 · ' : '아직 실천 전 · '}MINI: ${goal.mini}'
+        ? '${restart ? '다시 시작 · ' : ''}MINI로 완료 · ${goal.mini}'
         : '${switch (level) {
             '쉬움' => 'MINI',
             '보통' => 'MORE',
@@ -1013,7 +1118,11 @@ class TodayGoalSummary extends StatelessWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(softRadius),
-        onTap: onTap,
+        onTap: level != null
+            ? onEdit
+            : resting
+            ? onTap
+            : onComplete,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           child: Row(
@@ -1051,7 +1160,17 @@ class TodayGoalSummary extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: AppPalette.of(context).pine),
+              Text(
+                level != null
+                    ? '수정'
+                    : resting
+                    ? '실천'
+                    : '완료',
+                style: TextStyle(
+                  color: AppPalette.of(context).pine,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
         ),
@@ -1612,7 +1731,7 @@ class QuestCard extends StatelessWidget {
               )
             else
               Text(
-                '오늘 할 수 있는 만큼 선택해요. 작은 행동도 완료예요.',
+                '누르면 MINI로 완료돼요. 더 했다면 나중에 수정하세요.',
                 style: TextStyle(
                   color: AppPalette.of(context).muted,
                   fontSize: 12,
@@ -1622,7 +1741,13 @@ class QuestCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () => _chooseCompletion(context),
+                onPressed: () => _completeGoalMini(
+                  context,
+                  store,
+                  goal,
+                  onAwardTraining: onAwardTraining,
+                  onOpenGame: onOpenGame,
+                ),
                 icon: const Icon(Icons.check_circle_outline),
                 label: const Text('완료하기'),
               ),
@@ -1641,7 +1766,13 @@ class QuestCard extends StatelessWidget {
                 if (record == true &&
                     context.mounted &&
                     !goal.isDoneOn(store.today)) {
-                  await _chooseCompletion(context);
+                  await _completeGoalMini(
+                    context,
+                    store,
+                    goal,
+                    onAwardTraining: onAwardTraining,
+                    onOpenGame: onOpenGame,
+                  );
                 }
               },
               icon: const Icon(Icons.timer_outlined, size: 18),
@@ -1693,218 +1824,8 @@ class QuestCard extends StatelessWidget {
     _ => value,
   };
 
-  Future<void> _chooseCompletion(BuildContext context) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '오늘은 얼마나 했나요?',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '한 가지만 고르면 오늘의 실천으로 기록돼요.',
-                    style: TextStyle(color: AppPalette.of(context).muted),
-                  ),
-                  const SizedBox(height: 16),
-                  _level(
-                    context,
-                    'MINI',
-                    '가볍게 · XP +10',
-                    goal.mini,
-                    AppPalette.of(context).mini,
-                    () => Navigator.pop(sheetContext),
-                  ),
-                  _level(
-                    context,
-                    'MORE',
-                    '평소처럼 · XP +20',
-                    goal.more,
-                    AppPalette.of(context).more,
-                    () => Navigator.pop(sheetContext),
-                  ),
-                  _level(
-                    context,
-                    'MAX',
-                    '여유 있게 · XP +30',
-                    goal.max,
-                    AppPalette.of(context).max,
-                    () => Navigator.pop(sheetContext),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-
-  Widget _level(
-    BuildContext context,
-    String code,
-    String caption,
-    String action,
-    Color color,
-    VoidCallback closeSheet,
-  ) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Material(
-      color: color,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () async {
-          final beforeXp = store.experience;
-          await store.complete(goal, code);
-          closeSheet();
-          if (onAwardTraining == null) return;
-          final passes = await onAwardTraining!(
-            'goal:${goal.id}:${store.today}',
-          );
-          if (passes < 0) return;
-          final xp = store.experience - beforeXp;
-          if (context.mounted &&
-              store.showGameRewards &&
-              (passes > 0 || xp != 0)) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  '실천 기록 · XP ${xp >= 0 ? '+' : ''}$xp · 훈련 +$passes',
-                ),
-                persist: false,
-                action: onOpenGame == null
-                    ? null
-                    : SnackBarAction(label: '게임으로', onPressed: onOpenGame!),
-              ),
-            );
-          }
-        },
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppPalette.of(context).line, width: 1),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 72,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      code,
-                      style: TextStyle(
-                        color: AppPalette.of(context).pine,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                      ),
-                    ),
-                    Text(
-                      caption,
-                      style: TextStyle(
-                        color: AppPalette.of(context).muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  action,
-                  style: TextStyle(
-                    color: AppPalette.of(context).ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.add_circle_outline,
-                color: AppPalette.of(context).pine,
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Future<void> _changeLevel(BuildContext context, {bool upgradeOnly = false}) {
-    final levels = [
-      ('MINI', goal.mini),
-      ('MORE', goal.more),
-      ('MAX', goal.max),
-    ];
-    final current = _displayLevel(goal.completions[store.today] ?? '');
-    final currentIndex = levels.indexWhere((item) => item.$1 == current);
-    final options = upgradeOnly ? levels.skip(currentIndex + 1) : levels;
-    return showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              upgradeOnly ? '오늘 조금 더 했나요?' : '오늘의 기록 수정',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 10),
-            for (final (level, action) in options)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  level,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(action),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await store.complete(goal, level);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                },
-              ),
-            if (!upgradeOnly)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  '기록을 취소하면 XP는 다시 계산돼요. 이미 받은 훈련권은 유지되고 같은 날 다시 실천해도 중복 지급되지 않아요.',
-                ),
-              ),
-            if (!upgradeOnly)
-              TextButton(
-                onPressed: () async {
-                  await store.undo(goal);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                },
-                child: const Text('오늘 기록 취소'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Future<void> _changeLevel(BuildContext context, {bool upgradeOnly = false}) =>
+      _editGoalLevel(context, store, goal, upgradeOnly: upgradeOnly);
 
   Future<void> _edit(BuildContext context) => showModalBottomSheet<void>(
     context: context,

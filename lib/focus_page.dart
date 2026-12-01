@@ -220,7 +220,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
-                    const Text('실제로 한 만큼 MINI·MORE·MAX를 골라 기록해 주세요.'),
+                    const Text('실천 기록을 누르면 MINI로 완료돼요. 더 했다면 나중에 수정할 수 있어요.'),
                   ] else
                     FilledButton.icon(
                       onPressed: saving

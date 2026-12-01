@@ -662,8 +662,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('완료하기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MINI').first);
-    await tester.pumpAndSettle();
     expect(store.goals.single.completions[store.today], 'MINI');
     expect(find.text('오늘 MINI 완료!'), findsOneWidget);
     expect(find.text('MORE'), findsNothing);
@@ -709,9 +707,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('완료하기'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('MINI').first);
-    await tester.tap(find.text('MINI').first);
-    await tester.pumpAndSettle();
     expect(store.todayRest, 0);
     expect(store.todayDone, 1);
     expect(tester.takeException(), isNull);
@@ -737,7 +732,8 @@ void main() {
         'MINI';
 
     await tester.pumpWidget(GrowUpApp(store: store));
-    expect(find.text('다시 시작 · MINI: 2쪽 읽기'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('다시 시작 · MINI로 완료 · 2쪽 읽기'), 250);
+    expect(find.text('다시 시작 · MINI로 완료 · 2쪽 읽기'), findsOneWidget);
     await tester.tap(find.text('실천').last);
     await tester.pumpAndSettle();
     expect(find.text('며칠 비워도 괜찮아요. 오늘은 MINI만 해도 충분해요.'), findsOneWidget);

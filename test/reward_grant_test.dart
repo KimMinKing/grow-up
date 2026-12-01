@@ -141,9 +141,11 @@ void main() {
     );
     final goal = store.goals.single;
     await store.setPracticeOn(goal, day, 'MINI');
-    await tester.pumpWidget(MaterialApp(
-      home: GoalHistoryPage(goal: goal, store: store),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GoalHistoryPage(goal: goal, store: store),
+      ),
+    );
     final edit = find.byTooltip('이날 기록 수정');
     await tester.scrollUntilVisible(edit, 300);
     await tester.tap(edit);
@@ -377,8 +379,6 @@ void main() {
     );
     await tester.tap(find.text('완료하기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MINI').first);
-    await tester.pumpAndSettle();
     expect(find.text('실천 기록 · XP +10 · 훈련 +1'), findsOneWidget);
     expect(game.trainingPasses, 1);
     await tester.tap(find.text('게임으로'));
@@ -473,9 +473,6 @@ void main() {
     await tester.ensureVisible(find.text('완료하기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('완료하기'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('MINI').first);
-    await tester.tap(find.text('MINI').first);
     await tester.pumpAndSettle();
     expect(find.text('게임으로'), findsOneWidget);
     expect(tester.takeException(), isNull);

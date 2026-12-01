@@ -773,11 +773,13 @@ class TodayChecklist extends StatelessWidget {
     required this.store,
     this.onAwardTraining,
     this.onOpenGame,
+    this.showTools = true,
   });
 
   final GrowthStore store;
   final Future<int> Function(String sourceId)? onAwardTraining;
   final VoidCallback? onOpenGame;
+  final bool showTools;
 
   @override
   Widget build(BuildContext context) {
@@ -799,9 +801,7 @@ class TodayChecklist extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('따로 적는 할 일', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        const Text('목표 퀘스트와 별개예요. 끝내지 않은 일은 다음 날에도 보여요.'),
+        Text('오늘 할 일', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () async {
@@ -825,10 +825,6 @@ class TodayChecklist extends StatelessWidget {
           label: const Text('할 일 추가'),
         ),
         const SizedBox(height: 8),
-        WeekTaskPanel(store: store),
-        TaskFinder(store: store),
-        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
-          TaskQuietHoursPanel(store: store),
         if (overdue.isEmpty &&
             dueToday.isEmpty &&
             undated.isEmpty &&
@@ -882,6 +878,7 @@ class TodayChecklist extends StatelessWidget {
                 .map((task) => _taskTile(context, task))
                 .toList(),
           ),
+        if (showTools) TodayTaskTools(store: store),
       ],
     );
   }
@@ -1247,6 +1244,22 @@ class TodayChecklist extends StatelessWidget {
     'interval' => '${task.repeatIntervalDays}일 간격',
     _ => '',
   };
+}
+
+class TodayTaskTools extends StatelessWidget {
+  const TodayTaskTools({super.key, required this.store});
+
+  final GrowthStore store;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      WeekTaskPanel(store: store),
+      TaskFinder(store: store),
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        TaskQuietHoursPanel(store: store),
+    ],
+  );
 }
 
 class TaskQuietHoursPanel extends StatelessWidget {

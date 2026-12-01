@@ -38,7 +38,7 @@ void main() {
   });
 
   testWidgets(
-    'focus hands off to explicit intensity selection without auto completion',
+    'focus records MINI after an explicit finish and can be edited later',
     (tester) async {
       final store = GrowthStore(SharedPreferencesAsync());
       await store.load();
@@ -58,12 +58,13 @@ void main() {
       await tester.ensureVisible(find.text('여기까지 하고 실천 기록하기'));
       await tester.tap(find.text('여기까지 하고 실천 기록하기'));
       await tester.pumpAndSettle();
-      expect(store.todayDone, 0);
-      expect(find.text('MINI'), findsOneWidget);
-      await tester.tap(find.text('MINI'));
-      await tester.pumpAndSettle();
       expect(store.todayDone, 1);
       expect(store.goals.single.completions[store.today], 'MINI');
+      await tester.tap(find.text('기록 수정'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MORE'));
+      await tester.pumpAndSettle();
+      expect(store.goals.single.completions[store.today], 'MORE');
       expect(tester.takeException(), isNull);
     },
   );
