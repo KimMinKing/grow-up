@@ -72,6 +72,84 @@ String _sessionJson() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets(
+    'compact expedition shows return first and keeps details optional',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final client = SupabaseClient(
+        'http://localhost:54321',
+        'test-publishable-key',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          final path = request.url.pathSegments.last;
+          final body = switch (path) {
+            'game_creature_instances' => [
+              {
+                'id': 'starter',
+                'species_id': 'pine_fox',
+                'source': 'starter',
+                'level': 1,
+              },
+            ],
+            'game_squad_slots' => [
+              {'slot': 1, 'creature_id': 'starter'},
+            ],
+            'game_wallets' => {'draw_shards': 0},
+            'game_expeditions' => {
+              'id': 'expedition-1',
+              'ready_at': DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(seconds: 1))
+                  .toIso8601String(),
+            },
+            'get_game_status' => {
+              'serverNow': DateTime.now().toUtc().toIso8601String(),
+              'todayStarts': 1,
+            },
+            _ => throw StateError('Unexpected request: ${request.url}'),
+          };
+          return http.Response(
+            jsonEncode(body),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }),
+      );
+      await client.auth.recoverSession(_sessionJson());
+      final gameStore = GameStore(SharedPreferencesAsync());
+      await gameStore.chooseStarter('pine_fox');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ServerExpeditionPanel(
+                client: client,
+                gameStore: gameStore,
+                compact: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('동료가 돌아왔어요!'), findsOneWidget);
+      expect(find.text('귀환 보상 받기'), findsOneWidget);
+      expect(find.text('정식 파견 스쿼드'), findsNothing);
+      await tester.tap(find.text('도움말'));
+      await tester.pump();
+      expect(find.text('정식 파견 도움말'), findsOneWidget);
+      await tester.tap(find.text('닫기'));
+      await tester.pump();
+      await tester.tap(find.text('전투·편성·뽑기 보기'));
+      await tester.pump();
+      expect(find.text('정식 파견 스쿼드'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('river account battle follows server first-clear order', (
     tester,
   ) async {
@@ -294,12 +372,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('정식 파견·전투 열기'), findsOneWidget);
-    expect(find.text('정식 파견·전투 열기').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('정식 파견·전투 열기'));
+    expect(find.text('정식 파견 떠나기'), findsOneWidget);
+    expect(find.text('정식 파견 떠나기').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('정식 파견 떠나기'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('정식 파견·전투'), findsOneWidget);
+    expect(find.text('숲 파견'), findsOneWidget);
     await tester.pageBack();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(

@@ -228,7 +228,7 @@ class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           backgroundColor: _background,
-          appBar: AppBar(title: const Text('정식 파견·전투')),
+          appBar: AppBar(title: Text(stageId == null ? '숲 파견' : '정식 전투')),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -239,6 +239,7 @@ class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
                     client: client,
                     gameStore: widget.gameStore,
                     initialStageId: stageId,
+                    compact: stageId == null,
                     onOpenAccount: widget.onOpenAccount,
                     drawEnabled: widget.gameDrawEnabled,
                     stageRewardsEnabled: widget.gameStageRewardsEnabled,
@@ -1472,7 +1473,7 @@ class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
                           minimumSize: const Size.fromHeight(48),
                         ),
                         icon: const Icon(Icons.flag_outlined),
-                        label: const Text('정식 파견·전투 열기'),
+                        label: const Text('정식 파견 떠나기'),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -1740,6 +1741,7 @@ class _GamePageState extends State<GamePage> with WidgetsBindingObserver {
                         ServerExpeditionPanel(
                           client: widget.gameRemoteClient!,
                           gameStore: store,
+                          compact: true,
                           onOpenAccount: widget.onOpenAccount,
                           drawEnabled: widget.gameDrawEnabled,
                           stageRewardsEnabled: widget.gameStageRewardsEnabled,
