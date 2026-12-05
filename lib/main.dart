@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -870,9 +871,28 @@ class TodayPage extends StatelessWidget {
     final questCount =
         '${store.todayDone}/${store.goals.length} 완료${store.todayRest > 0 ? ' · ${store.todayRest} 휴식' : ''}';
     return pageFrame([
-      Text(
-        '${now.month}월 ${now.day}일 · 오늘',
-        style: Theme.of(context).textTheme.titleLarge,
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${now.month}월 ${now.day}일 · 오늘',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            IconButton(
+              tooltip: '하루 한 번 알림 설정',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => GentleReminderDialog(store: store),
+              ),
+              icon: Icon(
+                store.gentleReminderEnabled
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_outlined,
+              ),
+            ),
+        ],
       ),
       const SizedBox(height: 12),
       TodayChecklist(
@@ -880,6 +900,7 @@ class TodayPage extends StatelessWidget {
         onAwardTraining: onAwardTraining,
         onOpenGame: onOpenGame,
         showTools: false,
+        compact: MediaQuery.sizeOf(context).height < 500,
       ),
       const SizedBox(height: 24),
       if (largeText) ...[

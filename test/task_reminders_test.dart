@@ -12,6 +12,61 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'gentle reminder is opt-in, once a day, and skips completed or rest days',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final prefs = SharedPreferencesAsync();
+      final store = GrowthStore(prefs);
+      await store.load();
+      await store.addGoal(
+        title: '책 읽기',
+        mini: '한 쪽',
+        more: '열 쪽',
+        max: '한 장',
+        path: '작게',
+        milestones: [],
+      );
+      final day = DateTime.parse(store.today);
+      List<DateTime> plan() => GentleReminderPlanner.plan(
+        goals: store.goals,
+        tasks: store.tasks,
+        now: day.add(const Duration(hours: 12)),
+        enabled: store.gentleReminderEnabled,
+        time: store.gentleReminderTime,
+        quietEnabled: true,
+        quietStart: '18:00',
+        quietEnd: '08:00',
+        horizonDays: 2,
+      );
+      expect(plan(), isEmpty);
+      expect(
+        await store.setGentleReminder(enabled: true, time: '19:00'),
+        isTrue,
+      );
+      expect(plan(), [
+        day.add(const Duration(days: 1, hours: 8)),
+        day.add(const Duration(days: 2, hours: 8)),
+      ]);
+      await store.complete(store.goals.single, 'MINI');
+      expect(plan().length, 1);
+      await store.undo(store.goals.single);
+      await store.rest(store.goals.single);
+      expect(plan().length, 1);
+      final restored = GrowthStore(prefs);
+      await restored.load();
+      expect(restored.gentleReminderEnabled, isTrue);
+      expect(restored.gentleReminderTime, '19:00');
+      final before = reminderFingerprint(restored, day);
+      await restored.addTask('오늘 할 일', scheduledDay: store.today);
+      final afterTask = reminderFingerprint(restored, day);
+      expect(afterTask, isNot(before));
+      await restored.clearRest(restored.goals.single);
+      expect(reminderFingerprint(restored, day), isNot(afterTask));
+    },
+  );
+
   test('one-off reminders use the planned day and ignore completed tasks', () {
     final task = ChecklistItem(
       id: 'once',

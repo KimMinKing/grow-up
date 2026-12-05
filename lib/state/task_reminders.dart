@@ -8,6 +8,7 @@ import 'package:timezone/data/latest_all.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/daily_content.dart';
+import '../models/growth_goal.dart';
 import 'growth_store.dart';
 
 typedef TaskReminderPlan = ({
@@ -97,7 +98,75 @@ class TaskReminderPlanner {
   }
 }
 
+class GentleReminderPlanner {
+  static List<DateTime> plan({
+    required List<GrowthGoal> goals,
+    required List<ChecklistItem> tasks,
+    required DateTime now,
+    required bool enabled,
+    required String time,
+    required bool quietEnabled,
+    required String quietStart,
+    required String quietEnd,
+    int horizonDays = 30,
+  }) {
+    if (!enabled) return const [];
+    final parts = time.split(':');
+    final start = DateTime(now.year, now.month, now.day);
+    final plans = <DateTime>[];
+    for (var offset = 0; offset < horizonDays; offset++) {
+      final date = DateTime(start.year, start.month, start.day + offset);
+      final day = dayKey(date);
+      final hasGoal = goals.any(
+        (goal) =>
+            !goal.archived &&
+            goal.startDay.compareTo(day) <= 0 &&
+            !goal.isDoneOn(day) &&
+            !goal.restDays.contains(day),
+      );
+      final hasTask = tasks.any(
+        (task) =>
+            !task.archived &&
+            !task.reminderEnabled &&
+            (task.repeats
+                ? task.occursOn(day) && !task.wasCompletedOn(day)
+                : task.scheduledDay == day && task.completedDay == null),
+      );
+      if (!hasGoal && !hasTask) continue;
+      var when = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+      );
+      if (quietEnabled) {
+        when = TaskReminderPlanner._afterQuiet(when, quietStart, quietEnd);
+      }
+      if (when.isAfter(now)) plans.add(when);
+    }
+    return List.unmodifiable(plans);
+  }
+}
+
 final taskReminderService = TaskReminderService();
+
+String reminderFingerprint(GrowthStore store, DateTime now) => jsonEncode({
+  'day': dayKey(now),
+  'quietEnabled': store.quietEnabled,
+  'quietStart': store.quietStart,
+  'quietEnd': store.quietEnd,
+  'gentleEnabled': store.gentleReminderEnabled,
+  'gentleTime': store.gentleReminderTime,
+  'goals': [
+    for (final goal in store.goals)
+      [goal.id, goal.startDay, goal.completions, goal.restDays.toList()],
+  ],
+  'tasks': [
+    for (final task in store.tasks)
+      if (task.reminderEnabled || store.gentleReminderEnabled) task.toJson(),
+  ],
+});
 
 class TaskReminderService with WidgetsBindingObserver {
   final FlutterLocalNotificationsPlugin _plugin =
@@ -168,16 +237,7 @@ class TaskReminderService with WidgetsBindingObserver {
   Future<void> _sync({required bool force}) async {
     final store = _store!;
     final now = DateTime.now();
-    final fingerprint = jsonEncode({
-      'day': dayKey(now),
-      'quietEnabled': store.quietEnabled,
-      'quietStart': store.quietStart,
-      'quietEnd': store.quietEnd,
-      'tasks': [
-        for (final task in store.tasks)
-          if (task.reminderEnabled) task.toJson(),
-      ],
-    });
+    final fingerprint = reminderFingerprint(store, now);
     if (!force && fingerprint == _lastFingerprint) return;
     await _plugin.cancelAllPendingNotifications();
     final android = _plugin
@@ -215,6 +275,35 @@ class TaskReminderService with WidgetsBindingObserver {
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: plan.taskId,
+      );
+    }
+    final gentlePlans = GentleReminderPlanner.plan(
+      goals: store.goals,
+      tasks: store.tasks,
+      now: now,
+      enabled: store.gentleReminderEnabled,
+      time: store.gentleReminderTime,
+      quietEnabled: store.quietEnabled,
+      quietStart: store.quietStart,
+      quietEnd: store.quietEnd,
+    );
+    const gentleDetails = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'gentle_daily_v1',
+        '하루 한 번 작은 알림',
+        channelDescription: '사용자가 켠 경우에만 하루 한 번 보내는 실천 알림',
+        importance: Importance.low,
+        priority: Priority.low,
+      ),
+    );
+    for (var index = 0; index < gentlePlans.length; index++) {
+      await _plugin.zonedSchedule(
+        id: 90000 + index,
+        title: '오늘의 작은 한 걸음',
+        body: '가능할 때 하나만 해도 좋아요.',
+        scheduledDate: tz.TZDateTime.from(gentlePlans[index], tz.local),
+        notificationDetails: gentleDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
     _lastFingerprint = fingerprint;

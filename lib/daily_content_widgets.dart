@@ -774,12 +774,31 @@ class TodayChecklist extends StatelessWidget {
     this.onAwardTraining,
     this.onOpenGame,
     this.showTools = true,
+    this.compact = false,
   });
 
   final GrowthStore store;
   final Future<int> Function(String sourceId)? onAwardTraining;
   final VoidCallback? onOpenGame;
   final bool showTools;
+  final bool compact;
+
+  Future<void> _addTask(BuildContext context) async {
+    final entry = await _editTask(context, store);
+    if (entry == null) return;
+    await store.addTask(
+      entry.title,
+      scheduledDay: entry.scheduledDay,
+      scheduledTime: entry.scheduledTime,
+      repeatPattern: entry.repeatPattern,
+      repeatWeekdays: entry.repeatWeekdays,
+      repeatIntervalDays: entry.repeatIntervalDays,
+      priority: entry.priority,
+      tags: entry.tags,
+      goalId: entry.goalId,
+      reminderEnabled: entry.reminderEnabled,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -801,29 +820,31 @@ class TodayChecklist extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('오늘 할 일', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final entry = await _editTask(context, store);
-            if (entry != null) {
-              await store.addTask(
-                entry.title,
-                scheduledDay: entry.scheduledDay,
-                scheduledTime: entry.scheduledTime,
-                repeatPattern: entry.repeatPattern,
-                repeatWeekdays: entry.repeatWeekdays,
-                repeatIntervalDays: entry.repeatIntervalDays,
-                priority: entry.priority,
-                tags: entry.tags,
-                goalId: entry.goalId,
-                reminderEnabled: entry.reminderEnabled,
-              );
-            }
-          },
-          icon: const Icon(Icons.add),
-          label: const Text('할 일 추가'),
-        ),
+        if (compact)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '오늘 할 일',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: '할 일 추가',
+                onPressed: () => _addTask(context),
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          )
+        else ...[
+          Text('오늘 할 일', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _addTask(context),
+            icon: const Icon(Icons.add),
+            label: const Text('할 일 추가'),
+          ),
+        ],
         const SizedBox(height: 8),
         if (overdue.isEmpty &&
             dueToday.isEmpty &&
@@ -973,7 +994,10 @@ class TodayChecklist extends StatelessWidget {
                 ? Text(
                     [
                       if (task.archived) '보관됨',
-                      if (task.scheduledDay != null) '예정 ${task.scheduledDay}',
+                      if (task.scheduledDay != null &&
+                          (!task.repeats ||
+                              task.scheduledDay!.compareTo(store.today) >= 0))
+                        '예정 ${task.scheduledDay}',
                       if (task.scheduledTime != null) task.scheduledTime!,
                       if (task.reminderEnabled) '알림',
                       if (task.roadmapLinked) '목표 실천과 연결 · 훈련권 별도 없음',
@@ -1258,6 +1282,91 @@ class TodayTaskTools extends StatelessWidget {
       TaskFinder(store: store),
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
         TaskQuietHoursPanel(store: store),
+    ],
+  );
+}
+
+class GentleReminderDialog extends StatefulWidget {
+  const GentleReminderDialog({super.key, required this.store});
+  final GrowthStore store;
+
+  @override
+  State<GentleReminderDialog> createState() => _GentleReminderDialogState();
+}
+
+class _GentleReminderDialogState extends State<GentleReminderDialog> {
+  late bool enabled = widget.store.gentleReminderEnabled;
+  late String time = widget.store.gentleReminderTime;
+  bool saving = false;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('하루 한 번 작은 알림'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '할 일이나 퀘스트가 남은 날에만 한 번 알려드려요. 완료하거나 쉬기로 기록하면 그날 알림은 취소돼요.',
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('알림 받기'),
+            value: enabled,
+            onChanged: saving
+                ? null
+                : (value) => setState(() => enabled = value),
+          ),
+          if (enabled)
+            DropdownButtonFormField<String>(
+              initialValue: time,
+              decoration: const InputDecoration(labelText: '알려줄 시각'),
+              items: [
+                for (final value in {
+                  ...['09:00', '12:00', '19:00'],
+                  time,
+                })
+                  DropdownMenuItem(value: value, child: Text(value)),
+              ],
+              onChanged: saving
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => time = value);
+                    },
+            ),
+          const SizedBox(height: 8),
+          const Text('조용한 시간에는 끝난 뒤로 미뤄요. 알림은 언제든 끌 수 있어요.'),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: saving ? null : () => Navigator.pop(context),
+        child: const Text('취소'),
+      ),
+      FilledButton(
+        onPressed: saving
+            ? null
+            : () async {
+                setState(() => saving = true);
+                if (enabled && !await taskReminderService.requestPermission()) {
+                  if (context.mounted) {
+                    setState(() => saving = false);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('기기에서 알림 권한을 허용해 주세요.')),
+                    );
+                  }
+                  return;
+                }
+                await widget.store.setGentleReminder(
+                  enabled: enabled,
+                  time: time,
+                );
+                if (context.mounted) Navigator.pop(context);
+              },
+        child: const Text('저장'),
+      ),
     ],
   );
 }

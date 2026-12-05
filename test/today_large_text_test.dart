@@ -120,4 +120,29 @@ void main() {
     expect(find.text('오늘의 퀘스트'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('gentle reminder settings fit narrow large text', (tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = GrowthStore(SharedPreferencesAsync());
+    await store.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: TodayPage(store: store, onAdd: () {}, onPractice: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('하루 한 번 알림 설정'));
+    await tester.pumpAndSettle();
+    expect(find.text('하루 한 번 작은 알림'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

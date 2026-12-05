@@ -27,6 +27,8 @@ class GrowthStore extends ChangeNotifier {
   static const _quietEnabledKey = 'task_quiet_enabled_v1';
   static const _quietStartKey = 'task_quiet_start_v1';
   static const _quietEndKey = 'task_quiet_end_v1';
+  static const _gentleReminderEnabledKey = 'gentle_reminder_enabled_v1';
+  static const _gentleReminderTimeKey = 'gentle_reminder_time_v1';
   final SharedPreferencesAsync _prefs;
   final List<GrowthGoal> _goals = [];
   final List<ChecklistItem> _tasks = [];
@@ -37,6 +39,8 @@ class GrowthStore extends ChangeNotifier {
   bool _quietEnabled = false;
   String _quietStart = '22:00';
   String _quietEnd = '08:00';
+  bool _gentleReminderEnabled = false;
+  String _gentleReminderTime = '19:00';
 
   String get guardianName => _guardianName;
   bool get darkTheme => _darkTheme;
@@ -44,6 +48,21 @@ class GrowthStore extends ChangeNotifier {
   bool get quietEnabled => _quietEnabled;
   String get quietStart => _quietStart;
   String get quietEnd => _quietEnd;
+  bool get gentleReminderEnabled => _gentleReminderEnabled;
+  String get gentleReminderTime => _gentleReminderTime;
+
+  Future<bool> setGentleReminder({
+    required bool enabled,
+    required String time,
+  }) async {
+    if (!validTaskTime(time)) return false;
+    _gentleReminderEnabled = enabled;
+    _gentleReminderTime = time;
+    notifyListeners();
+    await _prefs.setBool(_gentleReminderEnabledKey, enabled);
+    await _prefs.setString(_gentleReminderTimeKey, time);
+    return true;
+  }
 
   Future<bool> setQuietHours({
     required bool enabled,
@@ -136,6 +155,8 @@ class GrowthStore extends ChangeNotifier {
       _quietEnabledKey,
       _quietStartKey,
       _quietEndKey,
+      _gentleReminderEnabledKey,
+      _gentleReminderTimeKey,
       'growup.focus-session.v1',
     ]) {
       await _prefs.remove(key);
@@ -149,6 +170,8 @@ class GrowthStore extends ChangeNotifier {
     _quietEnabled = false;
     _quietStart = '22:00';
     _quietEnd = '08:00';
+    _gentleReminderEnabled = false;
+    _gentleReminderTime = '19:00';
     notifyListeners();
   }
 
@@ -1210,6 +1233,12 @@ class GrowthStore extends ChangeNotifier {
     _darkTheme = await _prefs.getBool(_darkThemeKey) ?? false;
     _showGameRewards = await _prefs.getBool(_showGameRewardsKey) ?? true;
     _quietEnabled = await _prefs.getBool(_quietEnabledKey) ?? false;
+    _gentleReminderEnabled =
+        await _prefs.getBool(_gentleReminderEnabledKey) ?? false;
+    final savedGentleTime = await _prefs.getString(_gentleReminderTimeKey);
+    if (savedGentleTime != null && validTaskTime(savedGentleTime)) {
+      _gentleReminderTime = savedGentleTime;
+    }
     final savedQuietStart = await _prefs.getString(_quietStartKey);
     final savedQuietEnd = await _prefs.getString(_quietEndKey);
     if (savedQuietStart != null && validTaskTime(savedQuietStart)) {
