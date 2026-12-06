@@ -638,6 +638,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('gentle reminder returns from game to today without a dialog', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final store = GrowthStore(SharedPreferencesAsync());
+    addTearDown(() => taskReminderService.tappedTaskId.value = null);
+    await tester.pumpWidget(GrowUpApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('게임'));
+    await tester.pumpAndSettle();
+    taskReminderService.tappedTaskId.value = gentleReminderPayload;
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 할 일'), findsOneWidget);
+    expect(find.text('알림의 할 일'), findsNothing);
+    expect(find.text('전설키우기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('practice tab collapses completed and rest states', (
     tester,
   ) async {

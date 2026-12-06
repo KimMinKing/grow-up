@@ -472,6 +472,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       gameMode = false;
     });
     Navigator.of(context).popUntil((route) => route.isFirst);
+    if (taskId == gentleReminderPayload) return;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _showReminderTask(taskId),
     );

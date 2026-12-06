@@ -1307,7 +1307,7 @@ class _GentleReminderDialogState extends State<GentleReminderDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
-            '할 일이나 퀘스트가 남은 날에만 한 번 알려드려요. 완료하거나 쉬기로 기록하면 그날 알림은 취소돼요.',
+            '퀘스트나 날짜가 정해진 할 일이 남은 날에만 한 번 알려드려요. 완료하거나 쉬기로 기록하면 그날 알림은 취소돼요.',
           ),
           const SizedBox(height: 12),
           SwitchListTile.adaptive(
@@ -1336,7 +1336,7 @@ class _GentleReminderDialogState extends State<GentleReminderDialog> {
                     },
             ),
           const SizedBox(height: 8),
-          const Text('조용한 시간에는 끝난 뒤로 미뤄요. 알림은 언제든 끌 수 있어요.'),
+          const Text('조용한 시간과 겹치면 같은 날은 끝난 뒤에 알려드려요. 다음 날로 밀리는 알림은 건너뛰어요. 언제든 끌 수 있어요.'),
         ],
       ),
     ),

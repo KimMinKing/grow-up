@@ -142,6 +142,7 @@ class GentleReminderPlanner {
       );
       if (quietEnabled) {
         when = TaskReminderPlanner._afterQuiet(when, quietStart, quietEnd);
+        if (dayKey(when) != day) continue;
       }
       if (when.isAfter(now)) plans.add(when);
     }
@@ -150,6 +151,7 @@ class GentleReminderPlanner {
 }
 
 final taskReminderService = TaskReminderService();
+const gentleReminderPayload = 'gentle_daily_home_v1';
 
 String reminderFingerprint(GrowthStore store, DateTime now) => jsonEncode({
   'day': dayKey(now),
@@ -304,6 +306,7 @@ class TaskReminderService with WidgetsBindingObserver {
         scheduledDate: tz.TZDateTime.from(gentlePlans[index], tz.local),
         notificationDetails: gentleDetails,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: gentleReminderPayload,
       );
     }
     _lastFingerprint = fingerprint;

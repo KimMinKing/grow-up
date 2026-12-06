@@ -45,15 +45,32 @@ void main() {
         await store.setGentleReminder(enabled: true, time: '19:00'),
         isTrue,
       );
-      expect(plan(), [
-        day.add(const Duration(days: 1, hours: 8)),
-        day.add(const Duration(days: 2, hours: 8)),
+      expect(plan(), isEmpty);
+      await store.setQuietHours(
+        enabled: true,
+        start: '12:00',
+        end: '20:00',
+      );
+      List<DateTime> dayPlan() => GentleReminderPlanner.plan(
+        goals: store.goals,
+        tasks: store.tasks,
+        now: day.add(const Duration(hours: 12)),
+        enabled: store.gentleReminderEnabled,
+        time: store.gentleReminderTime,
+        quietEnabled: store.quietEnabled,
+        quietStart: store.quietStart,
+        quietEnd: store.quietEnd,
+        horizonDays: 2,
+      );
+      expect(dayPlan(), [
+        day.add(const Duration(hours: 20)),
+        day.add(const Duration(days: 1, hours: 20)),
       ]);
       await store.complete(store.goals.single, 'MINI');
-      expect(plan().length, 1);
+      expect(dayPlan().length, 1);
       await store.undo(store.goals.single);
       await store.rest(store.goals.single);
-      expect(plan().length, 1);
+      expect(dayPlan().length, 1);
       final restored = GrowthStore(prefs);
       await restored.load();
       expect(restored.gentleReminderEnabled, isTrue);
